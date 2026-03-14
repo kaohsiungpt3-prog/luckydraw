@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎰 企業抽獎系統</title>
+<style>
+  :root {
+    --gold: #f5c842; --gold-light: #ffe680; --gold-dark: #c8960c;
+    --bg-dark: #0a0a12; --bg-card: #111120; --bg-card2: #161628;
+    --accent: #7b5cff; --accent2: #ff4fa3;
+    --text: #e8e8f5; --text-muted: #7070a0;
+    --success: #00e5a0; --danger: #ff4545;
+    --border: rgba(255,255,255,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Microsoft JhengHei','微軟正黑體','PingFang TC','Heiti TC',sans-serif; background: var(--bg-dark); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image: radial-gradient(1px 1px at 20% 30%,rgba(255,255,255,0.4) 0%,transparent 100%), radial-gradient(1px 1px at 80% 10%,rgba(255,255,255,0.3) 0%,transparent 100%), radial-gradient(1px 1px at 50% 60%,rgba(255,255,255,0.2) 0%,transparent 100%), radial-gradient(1px 1px at 10% 80%,rgba(255,255,255,0.3) 0%,transparent 100%); pointer-events:none; z-index:0; }
+  .app { position:relative; z-index:1; display:flex; flex-direction:column; min-height:100vh; }
+
+  /* Connection bar */
+  #conn-bar { padding:6px 32px; font-size:12px; display:flex; align-items:center; gap:8px; background:rgba(0,0,0,0.4); border-bottom:1px solid var(--border); }
+  .conn-dot { width:8px; height:8px; border-radius:50%; background:var(--danger); flex-shrink:0; }
+  .conn-dot.online { background:var(--success); animation: blink 2s infinite; }
+  @keyframes blink { 50% { opacity:0.4; } }
+  .conn-clients { margin-left:auto; color:var(--text-muted); }
+
+  header { background:linear-gradient(180deg,rgba(123,92,255,0.15) 0%,transparent 100%); border-bottom:1px solid var(--border); padding:14px 32px; display:flex; align-items:center; gap:16px; backdrop-filter:blur(20px); position:sticky; top:0; z-index:100; }
+  .logo { font-family:'Consolas','Courier New',monospace; font-size:22px; font-weight:900; background:linear-gradient(135deg,var(--gold),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:2px; }
+  .header-stats { margin-left:auto; display:flex; gap:24px; align-items:center; }
+  .stat-badge { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .stat-badge .val { font-family:'Consolas','Courier New',monospace; font-size:20px; font-weight:700; color:var(--gold); }
+  .stat-badge .lbl { font-size:11px; color:var(--text-muted); letter-spacing:1px; }
+  .sep { width:1px; height:36px; background:var(--border); }
+
+  .tabs { display:flex; gap:4px; padding:12px 32px; background:rgba(0,0,0,0.3); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .tab-btn { padding:8px 20px; border-radius:8px; border:1px solid transparent; cursor:pointer; font-family:inherit; font-size:14px; font-weight:500; transition:all 0.2s; background:transparent; color:var(--text-muted); }
+  .tab-btn:hover { color:var(--text); background:var(--bg-card); }
+  .tab-btn.active { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:white; }
+
+  .main { flex:1; display:grid; grid-template-columns:340px 1fr; }
+  .sidebar { background:var(--bg-card); border-right:1px solid var(--border); padding:20px; display:flex; flex-direction:column; gap:16px; overflow-y:auto; max-height:calc(100vh - 148px); }
+  .content { padding:24px 32px; overflow-y:auto; max-height:calc(100vh - 148px); }
+
+  .card { background:var(--bg-card2); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .card-title { font-size:12px; font-weight:700; letter-spacing:2px; color:var(--text-muted); text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .form-group { margin-bottom:12px; }
+  label { display:block; font-size:12px; color:var(--text-muted); margin-bottom:6px; }
+  input, select, textarea { width:100%; padding:9px 12px; background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:13px; font-family:inherit; transition:border-color 0.2s; outline:none; }
+  input:focus,select:focus,textarea:focus { border-color:var(--accent); }
+  textarea { resize:vertical; min-height:80px; }
+  select option { background:var(--bg-card); }
+
+  .btn { padding:10px 20px; border-radius:8px; border:none; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700; transition:all 0.2s; display:inline-flex; align-items:center; gap:8px; justify-content:center; }
+  .btn-primary { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:white; }
+  .btn-primary:hover { filter:brightness(1.15); transform:translateY(-1px); }
+  .btn-gold { background:linear-gradient(135deg,var(--gold-dark),var(--gold)); color:#1a0a00; font-weight:900; }
+  .btn-gold:hover { filter:brightness(1.1); transform:translateY(-1px); }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-danger { background:rgba(255,69,69,0.15); border:1px solid rgba(255,69,69,0.3); color:var(--danger); }
+  .btn-danger:hover { background:rgba(255,69,69,0.25); }
+  .btn-success { background:rgba(0,229,160,0.15); border:1px solid rgba(0,229,160,0.3); color:var(--success); }
+  .btn-success:hover { background:rgba(0,229,160,0.25); }
+  .btn-sm { padding:6px 12px; font-size:12px; }
+  .btn:disabled { opacity:0.4; cursor:not-allowed; transform:none !important; }
+  .btn-full { width:100%; }
+
+  .prize-item { background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:8px; display:flex; align-items:flex-start; gap:10px; transition:border-color 0.2s; }
+  .prize-item:hover { border-color:rgba(123,92,255,0.3); }
+  .prize-rank { width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+  .prize-info { flex:1; min-width:0; }
+  .prize-name { font-size:13px; font-weight:700; }
+  .prize-qty { font-size:11px; color:var(--text-muted); margin-top:2px; }
+  .prize-bar { height:4px; background:rgba(255,255,255,0.06); border-radius:2px; margin-top:6px; overflow:hidden; }
+  .prize-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--success),var(--accent)); transition:width 0.5s; }
+  .prize-actions { display:flex; gap:4px; flex-shrink:0; }
+
+  .draw-zone { background:radial-gradient(ellipse at center,rgba(123,92,255,0.08) 0%,transparent 70%); border:1px solid var(--border); border-radius:20px; padding:40px; text-align:center; margin-bottom:24px; position:relative; overflow:hidden; }
+  .draw-zone::before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(45deg,transparent,transparent 20px,rgba(255,255,255,0.01) 20px,rgba(255,255,255,0.01) 40px); }
+  .rolling-display { font-family:'Consolas','Courier New',monospace; font-size:32px; font-weight:900; color:var(--gold); min-height:80px; display:flex; align-items:center; justify-content:center; letter-spacing:4px; text-shadow:0 0 30px rgba(245,200,66,0.5); position:relative; z-index:1; flex-wrap:wrap; gap:8px; padding:10px; word-break:break-all; }
+  .rolling-display.rolling { animation:pulse 0.1s ease-in-out infinite alternate; }
+  @keyframes pulse { from{text-shadow:0 0 20px rgba(245,200,66,0.4);} to{text-shadow:0 0 60px rgba(245,200,66,0.9);} }
+  .current-prize-label { font-size:13px; color:var(--text-muted); margin-bottom:12px; letter-spacing:2px; text-transform:uppercase; position:relative; z-index:1; }
+  .current-prize-name { font-size:18px; font-weight:700; color:var(--gold); margin-bottom:4px; position:relative; z-index:1; }
+  .draw-controls { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:24px; position:relative; z-index:1; }
+
+  .winner-item { background:rgba(0,229,160,0.04); border:1px solid rgba(0,229,160,0.15); border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px; margin-bottom:8px; animation:slideIn 0.3s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-10px);} to{opacity:1;transform:translateY(0);} }
+  .winner-idx { font-family:'Consolas','Courier New',monospace; font-size:12px; color:var(--gold); width:28px; text-align:center; flex-shrink:0; }
+  .winner-info { flex:1; min-width:0; }
+  .winner-name { font-size:14px; font-weight:700; }
+  .winner-id { font-size:11px; color:var(--text-muted); }
+  .winner-prize { font-size:12px; color:var(--success); background:rgba(0,229,160,0.1); padding:2px 8px; border-radius:4px; flex-shrink:0; }
+  .winner-status { font-size:11px; padding:3px 8px; border-radius:4px; flex-shrink:0; }
+  .status-claimed { background:rgba(0,229,160,0.15); color:var(--success); }
+  .status-unclaimed { background:rgba(245,200,66,0.15); color:var(--gold); }
+
+  .participant-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .participant-table th { text-align:left; padding:10px 12px; color:var(--text-muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; border-bottom:1px solid var(--border); font-weight:600; }
+  .participant-table td { padding:9px 12px; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .participant-table tr:hover td { background:rgba(255,255,255,0.02); }
+  .tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+  .tag-won { background:rgba(0,229,160,0.15); color:var(--success); }
+  .tag-excluded { background:rgba(255,69,69,0.15); color:var(--danger); }
+  .tag-active { background:rgba(123,92,255,0.15); color:var(--accent); }
+
+  .section-title { font-family:'Consolas','Courier New',monospace; font-size:14px; font-weight:700; letter-spacing:2px; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .confetti-container { position:fixed; inset:0; pointer-events:none; z-index:9999; overflow:hidden; }
+  .confetti-piece { position:absolute; width:10px; height:10px; opacity:0; animation:confettiFall linear forwards; }
+  @keyframes confettiFall { 0%{transform:translateY(-20px) rotate(0deg);opacity:1;} 100%{transform:translateY(100vh) rotate(720deg);opacity:0;} }
+
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:1000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(8px); }
+  .modal { background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:32px; width:90%; max-width:560px; max-height:85vh; overflow-y:auto; }
+  .modal-title { font-family:'Consolas','Courier New',monospace; font-size:18px; font-weight:700; margin-bottom:24px; color:var(--gold); }
+  .modal-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:24px; }
+
+  .winner-popup { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0.5); z-index:2000; text-align:center; opacity:0; pointer-events:none; transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+  .winner-popup.show { transform:translate(-50%,-50%) scale(1); opacity:1; }
+  .popup-card { background:linear-gradient(135deg,rgba(123,92,255,0.3),rgba(255,79,163,0.3)); border:2px solid var(--gold); border-radius:20px; padding:40px 60px; backdrop-filter:blur(20px); box-shadow:0 0 80px rgba(245,200,66,0.3),0 0 30px rgba(123,92,255,0.5); }
+  .popup-emoji { font-size:48px; margin-bottom:12px; }
+  .popup-title { font-size:14px; color:var(--text-muted); letter-spacing:3px; text-transform:uppercase; margin-bottom:8px; }
+  .popup-name { font-family:'Consolas','Courier New',monospace; font-size:36px; font-weight:900; color:var(--gold); text-shadow:0 0 30px rgba(245,200,66,0.6); margin-bottom:8px; }
+  .popup-id { font-size:16px; color:var(--text-muted); margin-bottom:12px; }
+  .popup-prize { display:inline-block; background:linear-gradient(135deg,var(--gold-dark),var(--gold)); color:#1a0a00; padding:8px 24px; border-radius:20px; font-weight:900; font-size:16px; }
+
+  .setting-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+  .setting-row:last-child { border-bottom:none; }
+  .setting-label { font-size:13px; }
+  .setting-desc { font-size:11px; color:var(--text-muted); margin-top:2px; }
+  .toggle { width:44px; height:24px; background:rgba(255,255,255,0.1); border-radius:12px; cursor:pointer; position:relative; transition:background 0.2s; flex-shrink:0; }
+  .toggle.on { background:var(--accent); }
+  .toggle::after { content:''; position:absolute; width:18px; height:18px; background:white; border-radius:50%; top:3px; left:3px; transition:transform 0.2s; }
+  .toggle.on::after { transform:translateX(20px); }
+
+  .empty-state { text-align:center; padding:48px 24px; color:var(--text-muted); }
+  .empty-state .icon { font-size:48px; margin-bottom:16px; }
+  .empty-state h3 { font-size:16px; color:var(--text); margin-bottom:8px; }
+  .progress-bar { height:6px; background:rgba(255,255,255,0.06); border-radius:3px; overflow:hidden; margin-top:8px; }
+  .progress-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width 0.5s; }
+  .search-box { position:relative; margin-bottom:16px; }
+  .search-box input { padding-left:36px; }
+  .search-box::before { content:'🔍'; position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:14px; pointer-events:none; }
+  .multi-winner-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; padding:16px 0; }
+  .multi-winner-cell { background:rgba(245,200,66,0.08); border:1px solid rgba(245,200,66,0.2); border-radius:10px; padding:12px; text-align:center; animation:popIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both; }
+  @keyframes popIn { from{opacity:0;transform:scale(0.5);} to{opacity:1;transform:scale(1);} }
+  .multi-winner-cell .name { font-size:14px; font-weight:700; color:var(--gold); }
+  .multi-winner-cell .id { font-size:11px; color:var(--text-muted); margin-top:3px; }
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.1); border-radius:3px; }
+  .alert { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .alert-info { background:rgba(123,92,255,0.1); border:1px solid rgba(123,92,255,0.25); color:var(--accent); }
+  .alert-success { background:rgba(0,229,160,0.1); border:1px solid rgba(0,229,160,0.25); color:var(--success); }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+  .pill { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 7px; border-radius:11px; font-size:11px; font-weight:700; background:rgba(123,92,255,0.2); color:var(--accent); }
+  @media (max-width:768px) { .main{grid-template-columns:1fr;} .sidebar{max-height:none;border-right:none;border-bottom:1px solid var(--border);} }
+
+  /* ── 房間大廳 ── */
+  #lobby-overlay {
+    position:fixed; inset:0; z-index:1000;
+    background:linear-gradient(135deg,var(--bg-dark) 0%,#0d0a1a 100%);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .lobby-box {
+    width:100%; max-width:480px; padding:32px;
+    display:flex; flex-direction:column; gap:24px;
+  }
+  .lobby-title {
+    text-align:center; font-size:28px; font-weight:900; letter-spacing:3px;
+    background:linear-gradient(135deg,var(--gold),var(--accent2));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    margin-bottom:4px;
+  }
+  .lobby-sub {
+    text-align:center; font-size:12px; color:var(--text-muted); letter-spacing:2px; margin-top:-16px;
+  }
+  .lobby-tab-wrap { display:flex; gap:4px; background:rgba(255,255,255,0.05); border-radius:10px; padding:4px; }
+  .lobby-tab { flex:1; padding:9px; border-radius:7px; border:none; cursor:pointer; font-family:inherit; font-size:13px; font-weight:600; color:var(--text-muted); background:transparent; transition:all 0.2s; }
+  .lobby-tab.active { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:white; }
+  .lobby-panel { display:none; flex-direction:column; gap:12px; }
+  .lobby-panel.active { display:flex; }
+  .lobby-input { width:100%; padding:11px 14px; background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:10px; color:var(--text); font-size:14px; font-family:inherit; outline:none; transition:border-color 0.2s; }
+  .lobby-input:focus { border-color:var(--accent); }
+  .lobby-error { font-size:12px; color:var(--danger); padding:8px 12px; background:rgba(255,69,69,0.1); border-radius:8px; display:none; }
+  .lobby-room-badge {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px; background:rgba(123,92,255,0.1);
+    border:1px solid rgba(123,92,255,0.25); border-radius:10px;
+    font-size:13px; font-weight:600; color:var(--accent);
+  }
+  .room-list { display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto; }
+  .room-list-item { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; cursor:pointer; transition:all 0.2s; }
+  .room-list-item:hover { border-color:rgba(123,92,255,0.4); background:rgba(123,92,255,0.06); }
+  .room-list-empty { text-align:center; color:var(--text-muted); font-size:13px; padding:20px; }
+  .badge-lock { font-size:11px; color:var(--gold); background:rgba(245,200,66,0.15); padding:2px 7px; border-radius:4px; }
+  .badge-users { font-size:11px; color:var(--text-muted); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ 房間大廳 ══════════════════ -->
+<div id="lobby-overlay">
+  <div class="lobby-box">
+    <div>
+      <div class="lobby-title">🎰 LUCKY DRAW</div>
+      <div class="lobby-sub">企業抽獎系統 · 雲端版</div>
+    </div>
+
+    <!-- 分頁：建立 / 加入 -->
+    <div class="lobby-tab-wrap">
+      <button class="lobby-tab active" onclick="lobbyTab('create',this)">🆕 建立房間</button>
+      <button class="lobby-tab" onclick="lobbyTab('join',this)">🚪 加入房間</button>
+      <button class="lobby-tab" onclick="lobbyTab('list',this)">📋 房間列表</button>
+    </div>
+
+    <!-- 建立房間 -->
+    <div class="lobby-panel active" id="lobby-create">
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px;">房間名稱 *</label>
+        <input class="lobby-input" id="create-room-id" placeholder="例：company2025（英數、-_ 或中文）" maxlength="20">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px;">設定密碼（選填，留空代表公開房間）</label>
+        <input class="lobby-input" id="create-room-pass" type="password" placeholder="留空表示不設密碼">
+      </div>
+      <div id="create-error" class="lobby-error"></div>
+      <button class="btn btn-gold btn-full" style="font-size:15px;padding:13px;" onclick="createRoom()">🆕 建立並進入房間</button>
+    </div>
+
+    <!-- 加入房間 -->
+    <div class="lobby-panel" id="lobby-join">
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px;">房間名稱 *</label>
+        <input class="lobby-input" id="join-room-id" placeholder="輸入房間名稱" maxlength="20" oninput="checkRoomExists()">
+      </div>
+      <div id="join-room-info" style="display:none;" class="lobby-room-badge">
+        <span>🏠</span><span id="join-room-info-text"></span>
+      </div>
+      <div id="join-pass-wrap" style="display:none;">
+        <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px;">此房間需要密碼</label>
+        <input class="lobby-input" id="join-room-pass" type="password" placeholder="輸入密碼">
+      </div>
+      <div id="join-error" class="lobby-error"></div>
+      <button class="btn btn-primary btn-full" style="font-size:15px;padding:13px;" onclick="joinRoom()">🚪 進入房間</button>
+    </div>
+
+    <!-- 房間列表 -->
+    <div class="lobby-panel" id="lobby-list">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:13px;color:var(--text-muted);">點擊房間即可加入</span>
+        <button class="btn btn-outline btn-sm" onclick="loadRoomList()">🔄 重新整理</button>
+      </div>
+      <div id="room-list-container" class="room-list">
+        <div class="room-list-empty">載入中...</div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ════════════════════════════════════════════════ -->
+
+<div class="app" id="main-app" style="display:none;">
+
+<!-- 連線狀態列 -->
+<div id="conn-bar">
+  <div class="conn-dot" id="conn-dot"></div>
+  <span id="conn-status">連線中...</span>
+  <span class="conn-clients" id="conn-clients"></span>
+  <span id="conn-room" style="margin-left:auto;font-size:11px;color:var(--text-muted);"></span>
+  <button onclick="leaveRoom()" style="margin-left:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;font-family:inherit;">離開房間</button>
+</div>
+
+<header>
+  <div id="hdr-logo-img" style="display:none;"><img id="hdr-logo-src" style="height:40px;width:40px;object-fit:contain;border-radius:8px;" alt="LOGO"></div>
+  <div class="logo" id="hdr-logo-text">🎰 LUCKY DRAW</div>
+  <div style="display:flex;flex-direction:column;gap:1px;margin-left:4px;">
+    <div style="font-size:14px;font-weight:700;color:var(--text);" id="hdr-org-name">企業抽獎系統</div>
+    <div style="font-size:11px;color:var(--text-muted);" id="hdr-act-name">雲端版</div>
+  </div>
+  <div class="header-stats">
+    <div class="stat-badge"><div class="val" id="hdr-total">0</div><div class="lbl">參與者</div></div>
+    <div class="sep"></div>
+    <div class="stat-badge"><div class="val" id="hdr-prizes">0</div><div class="lbl">獎項總數</div></div>
+    <div class="sep"></div>
+    <div class="stat-badge"><div class="val" id="hdr-winners">0</div><div class="lbl">已中獎</div></div>
+    <div class="sep"></div>
+    <div class="stat-badge"><div class="val" id="hdr-remaining">0</div><div class="lbl">剩餘獎品</div></div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('draw',this)">🎰 抽獎</button>
+  <button class="tab-btn" onclick="switchTab('prizes',this)">🏆 獎項管理</button>
+  <button class="tab-btn" onclick="switchTab('participants',this)">👥 參與者管理</button>
+  <button class="tab-btn" onclick="switchTab('winners',this)">🎊 中獎名單</button>
+  <button class="tab-btn" onclick="switchTab('settings',this)">⚙️ 設定</button>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-title"><span>📊</span> 抽獎進度</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:4px;"><span>獎品發放進度</span><span id="sb-progress-text">0 / 0</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="sb-progress-bar" style="width:0%"></div></div>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--text-muted)">待抽參與者</span><span id="sb-eligible" style="font-weight:600;">0</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--text-muted)">已排除</span><span id="sb-excluded" style="color:var(--danger);font-weight:600;">0</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--text-muted)">已中獎</span><span id="sb-won" style="color:var(--success);font-weight:600;">0</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🏆</span> 目前獎項</div>
+      <div id="sb-current-prize"><div class="empty-state" style="padding:16px;"><div class="icon" style="font-size:24px;">📦</div><p>尚未選擇獎項</p></div></div>
+    </div>
+    <div class="card" style="flex:1;">
+      <div class="card-title"><span>📋</span> 獎項佇列</div>
+      <div id="sb-prize-queue"></div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- 抽獎 -->
+    <div class="tab-content active" id="tab-draw">
+      <div class="card" style="margin-bottom:20px;">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:200px;"><label>選擇獎項</label><select id="draw-prize-select" onchange="selectDrawPrize()"><option value="">— 請選擇獎項 —</option></select></div>
+          <div style="min-width:160px;"><label>抽獎模式</label><select id="draw-mode"><option value="single">逐次抽出</option><option value="batch">一次全抽</option></select></div>
+          <div style="min-width:120px;display:none;" id="batch-count-wrap"><label>批次數量</label><input type="number" id="batch-count" value="1" min="1" max="500" placeholder="數量"></div>
+        </div>
+      </div>
+      <div class="draw-zone">
+        <div class="current-prize-label">NOW DRAWING</div>
+        <div class="current-prize-name" id="draw-prize-display">— 請先選擇獎項 —</div>
+        <div class="rolling-display" id="rolling-display"><span style="color:var(--text-muted);font-size:20px;font-weight:400;">等待抽獎...</span></div>
+        <div id="draw-status-bar" style="font-size:13px;color:var(--text-muted);margin-top:8px;min-height:22px;letter-spacing:1px;"></div>
+        <div class="draw-controls">
+          <button class="btn btn-gold" style="font-size:18px;padding:16px 48px;" onclick="startDraw()" id="btn-draw">🎰 開始抽獎</button>
+          <button class="btn btn-outline" style="font-size:15px;padding:16px 28px;display:none;" onclick="pauseContinuousDraw()" id="btn-pause">⏸ 暫停</button>
+          <button class="btn btn-danger" style="padding:16px 20px;display:none;" onclick="stopAllDraw()" id="btn-stop-all">⏹ 結束</button>
+        </div>
+      </div>
+      <div class="section-title">🎊 本輪中獎紀錄</div>
+      <div id="draw-winner-list"><div class="empty-state"><div class="icon">🎫</div><h3>尚無中獎紀錄</h3><p>選擇獎項並開始抽獎</p></div></div>
+    </div>
+
+    <!-- 獎項管理 -->
+    <div class="tab-content" id="tab-prizes">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="min-width:280px;flex:0 0 300px;display:flex;flex-direction:column;gap:16px;">
+          <!-- 單筆新增 -->
+          <div class="card">
+            <div class="card-title"><span>➕</span> 單筆新增</div>
+            <div class="form-group"><label>獎項名稱 *</label><input type="text" id="new-prize-name" placeholder="例：一等獎 Apple Watch"></div>
+            <div class="form-group"><label>獎品數量 *</label><input type="number" id="new-prize-qty" placeholder="數量" min="1" value="1"></div>
+            <div class="form-group"><label>圖示（Emoji）</label><input type="text" id="new-prize-icon" placeholder="🎁" maxlength="2"></div>
+            <div class="form-group"><label>排序（數字越小越優先）</label><input type="number" id="new-prize-order" placeholder="1" min="1"></div>
+            <button class="btn btn-primary btn-full" onclick="addPrize()">➕ 新增獎項</button>
+          </div>
+          <!-- 批次匯入 -->
+          <div class="card">
+            <div class="card-title"><span>📋</span> 批次匯入</div>
+            <div class="alert alert-info" style="margin-bottom:10px;font-size:11px;line-height:1.7;">
+              每行一筆，支援以下格式：<br>
+              <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:4px;">名稱,數量</code><br>
+              <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:4px;">圖示,名稱,數量</code><br>
+              <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:4px;">排序,圖示,名稱,數量</code>
+            </div>
+            <textarea id="prize-import-text" placeholder="範例：&#10;1,🥇,特等獎 Apple Vision Pro,1&#10;2,🥈,一等獎 iPhone 16 Pro,5&#10;3,🥉,二等獎 AirPods Pro,10&#10;紀念獎 購物禮券,50" style="min-height:120px;font-size:12px;font-family:monospace;"></textarea>
+            <button class="btn btn-primary btn-full" style="margin-top:10px;" onclick="importPrizes()">📥 預覽並匯入</button>
+          </div>
+        </div>
+        <div style="flex:1;min-width:300px;">
+          <div class="section-title">🏆 獎項列表 <span class="pill" id="prize-count-pill">0</span></div>
+          <div id="prize-list-container"><div class="empty-state"><div class="icon">📦</div><h3>尚未設定獎項</h3></div></div>
+          <button class="btn btn-outline btn-sm" onclick="loadSamplePrizes()" style="margin-top:12px;">📋 載入範例獎項</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 參與者管理 -->
+    <div class="tab-content" id="tab-participants">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:0 0 300px;min-width:280px;display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-title"><span>📥</span> 匯入參與者</div>
+            <div class="form-group"><label>貼上名單（每行一人）</label><textarea id="import-text" placeholder="格式：編號,姓名,身分證後五碼&#10;001,王小明,A1234&#10;002,李小花,B5678&#10;&#10;（身分證後五碼可省略）"></textarea></div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-primary" style="flex:1;" onclick="importParticipants()">📥 匯入</button><button class="btn btn-outline btn-sm" onclick="loadSampleParticipants()">範例</button></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>➕</span> 單筆新增</div>
+            <div class="form-group">
+              <label>編號（選填）</label>
+              <input type="text" id="new-p-id" placeholder="A001" oninput="checkSingleDup()">
+            </div>
+            <div class="form-group">
+              <label>姓名 *</label>
+              <input type="text" id="new-p-name" placeholder="姓名" oninput="checkSingleDup()">
+            </div>
+            <div class="form-group">
+              <label>身分證後五碼（選填）</label>
+              <input type="text" id="new-p-idno" placeholder="例：A1234" maxlength="10" oninput="checkSingleDup()">
+            </div>
+            <div id="single-dup-hint" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(255,69,69,0.12);border:1px solid rgba(255,69,69,0.3);font-size:12px;color:var(--danger);line-height:1.6;"></div>
+            <button class="btn btn-primary btn-full" onclick="addSingleParticipant()">➕ 新增</button>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>⚙️</span> 批次操作</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn btn-danger btn-sm" onclick="clearWinners()">🔄 重置所有中獎狀態</button>
+              <button class="btn btn-outline btn-sm" onclick="clearAll()">🗑️ 清除所有資料</button>
+            </div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:300px;">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+            <div class="section-title" style="margin-bottom:0;flex:1;">👥 參與者名單 <span class="pill" id="participant-count-pill">0</span></div>
+            <button class="btn btn-outline btn-sm" onclick="exportParticipants()">📤 匯出名單</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <div class="search-box" style="flex:1;min-width:180px;margin-bottom:0;"><input type="text" id="p-search" placeholder="搜尋姓名或編號..." oninput="renderParticipants()"></div>
+            <select id="p-filter" onchange="renderParticipants()" style="width:auto;padding:9px 12px;flex-shrink:0;">
+              <option value="">全部</option>
+              <option value="pending">⏳ 待抽獎</option>
+              <option value="won-unclaimed">🔴 已中獎未領獎</option>
+              <option value="won-claimed">✅ 已中獎已領獎</option>
+              <option value="won">🎊 所有已中獎</option>
+              <option value="excluded">🚫 已排除</option>
+            </select>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="participant-table">
+              <thead><tr><th>#</th><th>編號</th><th>姓名</th><th>身分證後五碼</th><th>狀態</th><th>操作</th></tr></thead>
+              <tbody id="participant-tbody"></tbody>
+            </table>
+          </div>
+          <div id="participant-empty" class="empty-state" style="display:none;"><div class="icon">👥</div><h3>尚未新增參與者</h3></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中獎名單 -->
+    <div class="tab-content" id="tab-winners">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <div class="section-title" style="margin-bottom:0;">🎊 完整中獎名單</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="winner-filter-prize" onchange="renderWinners()" style="width:auto;padding:8px 12px;"><option value="">所有獎項</option></select>
+          <button class="btn btn-success btn-sm" onclick="exportWinners()">📤 匯出 CSV</button>
+          <button class="btn btn-outline btn-sm" onclick="exportWinnersJSON()">📤 匯出 JSON</button>
+        </div>
+      </div>
+      <div id="winner-list-container"><div class="empty-state"><div class="icon">🎊</div><h3>尚無中獎紀錄</h3></div></div>
+    </div>
+
+    <!-- 設定 -->
+    <div class="tab-content" id="tab-settings">
+      <div style="max-width:680px;display:flex;flex-direction:column;gap:20px;">
+
+        <!-- 活動資訊 -->
+        <div>
+          <div class="section-title">🏢 活動資訊</div>
+          <div class="card">
+            <div class="form-group">
+              <label>活動名稱</label>
+              <input type="text" id="setting-act-name" placeholder="例：2024 年終尾牙抽獎" oninput="saveActivityInfo()">
+            </div>
+            <div class="form-group">
+              <label>單位／公司名稱</label>
+              <input type="text" id="setting-org-name" placeholder="例：某某股份有限公司" oninput="saveActivityInfo()">
+            </div>
+            <div class="form-group">
+              <label>單位 LOGO（上傳圖片）</label>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('logo-upload').click()">🖼️ 選擇圖片</button>
+                <input type="file" id="logo-upload" style="display:none;" accept="image/*" onchange="uploadLogo(event)">
+                <button class="btn btn-outline btn-sm" onclick="clearLogo()">🗑️ 移除 LOGO</button>
+                <div id="logo-preview" style="display:none;">
+                  <img id="logo-preview-img" style="height:48px;border-radius:8px;border:1px solid var(--border);" alt="logo preview">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 背景主題 -->
+        <div>
+          <div class="section-title">🎨 背景主題</div>
+          <div class="card">
+            <div class="form-group" style="margin-bottom:16px;">
+              <label style="margin-bottom:10px;">預設主題色</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;" id="theme-swatches">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label style="margin-bottom:8px;">自訂背景圖片</label>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('bg-upload').click()">🖼️ 選擇圖片</button>
+                <input type="file" id="bg-upload" style="display:none;" accept="image/*" onchange="uploadBgImage(event)">
+                <button class="btn btn-outline btn-sm" onclick="clearBgImage()">🗑️ 移除圖片</button>
+                <span id="bg-img-name" style="font-size:12px;color:var(--text-muted);"></span>
+              </div>
+              <div id="bg-img-preview" style="display:none;margin-top:10px;">
+                <img id="bg-img-thumb" style="height:60px;border-radius:8px;border:1px solid var(--border);object-fit:cover;max-width:160px;" alt="">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 抽獎設定 -->
+        <div>
+          <div class="section-title">⚙️ 抽獎設定</div>
+          <div class="card">
+            <div class="setting-row"><div><div class="setting-label">🚫 不重複得獎</div><div class="setting-desc">中獎者不得再次參與後續抽獎</div></div><div class="toggle on" id="toggle-no-repeat" onclick="toggleSetting('noRepeat')"></div></div>
+            <div class="setting-row"><div><div class="setting-label">🔄 獎項未領重抽</div><div class="setting-desc">若中獎者未領獎，可將其移回抽獎池重抽</div></div><div class="toggle on" id="toggle-redraw" onclick="toggleSetting('redraw')"></div></div>
+            <div class="setting-row"><div><div class="setting-label">🎊 中獎動畫效果</div><div class="setting-desc">顯示彩帶動畫及彈出視窗</div></div><div class="toggle on" id="toggle-animation" onclick="toggleSetting('animation')"></div></div>
+            <div class="setting-row"><div><div class="setting-label">🎵 中獎音效</div><div class="setting-desc">抽出得獎者時播放音效</div></div>
+              <select id="setting-sound" style="width:auto;" onchange="saveSoundSetting()">
+                <option value="off">🔇 關閉</option>
+                <option value="fanfare" selected>🎺 歡呼號角</option>
+                <option value="bells">🔔 歡樂鈴聲</option>
+                <option value="pop">🎉 派對爆竹</option>
+                <option value="chime">✨ 晶瑩琴音</option>
+                <option value="disco">🕺 活力電音</option>
+              </select>
+            </div>
+            <div class="setting-row"><div><div class="setting-label" style="color:var(--text-muted);">試聽效果</div></div><button class="btn btn-outline btn-sm" onclick="playWinSound(true)">▶ 試聽</button></div>
+            <div class="setting-row"><div><div class="setting-label">🔊 滾動速度</div><div class="setting-desc">抽獎滾動顯示的間隔時間</div></div><select id="setting-speed" style="width:auto;" onchange="saveSetting()"><option value="50">極快</option><option value="80" selected>快</option><option value="120">正常</option><option value="200">慢</option></select></div>
+            <div class="setting-row"><div><div class="setting-label">⏱️ 滾動時長（秒）</div><div class="setting-desc">抽獎滾動持續秒數</div></div><input type="number" id="setting-duration" value="3" min="1" max="30" style="width:80px;" onchange="saveSetting()"></div>
+          </div>
+        </div>
+
+        <!-- 資料管理 -->
+        <div>
+          <div class="section-title">💾 資料管理</div>
+          <div class="card">
+            <div class="alert alert-info">💡 資料儲存於伺服器，所有裝置共享同一份資料</div>
+            <div class="alert alert-success">🌐 其他裝置連上同一 WiFi/熱點後，開啟瀏覽器輸入伺服器 IP 即可使用</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="exportAll()">📤 匯出完整資料</button>
+              <button class="btn btn-outline btn-sm" onclick="document.getElementById('import-file').click()">📥 還原資料</button>
+              <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importAll(event)">
+              <button class="btn btn-danger btn-sm" onclick="resetAll()">⚠️ 全部重置</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="confetti-container" id="confetti-container"></div>
+<div class="winner-popup" id="winner-popup">
+  <div class="popup-card">
+    <div class="popup-emoji">🎉</div>
+    <div class="popup-title">恭喜中獎！</div>
+    <div class="popup-name" id="popup-name">—</div>
+    <div class="popup-id" id="popup-id"></div>
+    <div class="popup-prize" id="popup-prize">獎項</div>
+    <div id="popup-org-name-label" style="font-size:12px;color:rgba(255,255,255,0.5);margin-top:10px;letter-spacing:2px;"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="edit-prize-modal" style="display:none;">
+  <div class="modal">
+    <div class="modal-title">✏️ 編輯獎項</div>
+    <input type="hidden" id="edit-prize-id">
+    <div class="form-group"><label>獎項名稱</label><input type="text" id="edit-prize-name"></div>
+    <div class="form-group"><label>獎品數量</label><input type="number" id="edit-prize-qty" min="1"></div>
+    <div class="form-group"><label>圖示 (Emoji)</label><input type="text" id="edit-prize-icon" maxlength="2"></div>
+    <div class="form-group"><label>排序</label><input type="number" id="edit-prize-order" min="1"></div>
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('edit-prize-modal')">取消</button><button class="btn btn-primary" onclick="savePrize()">儲存</button></div>
+  </div>
+</div>
+
+<!-- 獎項批次匯入預覽 Modal -->
+<div class="modal-overlay" id="prize-import-modal" style="display:none;">
+  <div class="modal" style="max-width:700px;width:95%;">
+    <div class="modal-title">🏆 獎項匯入預覽</div>
+    <div id="prize-import-summary" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;"></div>
+    <div style="max-height:380px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="position:sticky;top:0;background:var(--bg-card2);z-index:1;">
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">狀態</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">圖示</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">獎項名稱</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">數量</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">排序</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">備註</th>
+          </tr>
+        </thead>
+        <tbody id="prize-import-tbody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:16px;padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;font-size:12px;color:var(--text-muted);">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
+        <input type="checkbox" id="prize-skip-dup" checked style="width:auto;">
+        略過重複名稱的獎項（名稱與現有獎項相同則跳過）
+      </label>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn btn-outline" onclick="closeModal('prize-import-modal')">取消</button>
+      <button class="btn btn-primary" id="prize-import-confirm-btn" onclick="confirmPrizeImport()">✅ 確認匯入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 匯入預覽 Modal -->
+<div class="modal-overlay" id="import-preview-modal" style="display:none;">
+  <div class="modal" style="max-width:680px;width:95%;">
+    <div class="modal-title">📋 匯入預覽</div>
+    <div id="import-preview-summary" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;"></div>
+    <div style="max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="position:sticky;top:0;background:var(--bg-card2);z-index:1;">
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">狀態</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">編號</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">姓名</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">身分證後五碼</th>
+            <th style="padding:10px 12px;text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:1px;border-bottom:1px solid var(--border);">重複原因</th>
+          </tr>
+        </thead>
+        <tbody id="import-preview-tbody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text-muted);">
+        <input type="checkbox" id="import-skip-dup" checked style="width:auto;accent-color:var(--accent);"> 略過重複項目，只匯入新資料
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('import-preview-modal')">取消</button>
+      <button class="btn btn-primary" id="import-confirm-btn" onclick="confirmImport()">✅ 確認匯入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================
+// 雲端版：房間大廳 + WebSocket
+// =============================================
+let ws = null;
+let currentRoomId = null;
+let state = { participants:[], prizes:[], winners:[], settings:{noRepeat:true,redraw:true,animation:true,soundType:'fanfare',speed:80,duration:3}, actInfo:{actName:'',orgName:'',logoData:'',bgTheme:'default',bgImage:''} };
+let selectedPrizeId = null;
+let drawInterval = null;
+let currentCandidate = null;
+let continuousMode = false;
+let pauseRequested = false;
+let _checkRoomTimer = null;
+
+// ── 大廳 UI ──
+function lobbyTab(name, btn) {
+  document.querySelectorAll('.lobby-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.lobby-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('lobby-' + name).classList.add('active');
+  if (name === 'list') loadRoomList();
+}
+
+async function createRoom() {
+  const roomId = document.getElementById('create-room-id').value.trim();
+  const password = document.getElementById('create-room-pass').value;
+  const errEl = document.getElementById('create-error');
+  errEl.style.display = 'none';
+  if (!roomId) { errEl.textContent = '請輸入房間名稱'; errEl.style.display='block'; return; }
+  try {
+    const res = await fetch('/api/rooms', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, password })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || '建立失敗'; errEl.style.display='block'; return; }
+    enterRoom(roomId);
+  } catch (e) { errEl.textContent = '伺服器連線失敗'; errEl.style.display='block'; }
+}
+
+let _joinRoomInfo = null;
+function checkRoomExists() {
+  clearTimeout(_checkRoomTimer);
+  const roomId = document.getElementById('join-room-id').value.trim();
+  document.getElementById('join-room-info').style.display = 'none';
+  document.getElementById('join-pass-wrap').style.display = 'none';
+  document.getElementById('join-error').style.display = 'none';
+  _joinRoomInfo = null;
+  if (!roomId) return;
+  _checkRoomTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/rooms/' + encodeURIComponent(roomId));
+      if (!res.ok) { document.getElementById('join-error').textContent='房間不存在'; document.getElementById('join-error').style.display='block'; return; }
+      const data = await res.json();
+      _joinRoomInfo = data;
+      const infoEl = document.getElementById('join-room-info');
+      document.getElementById('join-room-info-text').textContent =
+        '房間「' + roomId + '」· ' + data.clientCount + ' 台裝置 · ' + (data.hasPassword ? '🔒 需要密碼' : '🔓 公開');
+      infoEl.style.display = 'flex';
+      document.getElementById('join-pass-wrap').style.display = data.hasPassword ? 'block' : 'none';
+    } catch {}
+  }, 500);
+}
+
+async function joinRoom() {
+  const roomId = document.getElementById('join-room-id').value.trim();
+  const password = document.getElementById('join-room-pass').value;
+  const errEl = document.getElementById('join-error');
+  errEl.style.display = 'none';
+  if (!roomId) { errEl.textContent='請輸入房間名稱'; errEl.style.display='block'; return; }
+  try {
+    const res = await fetch('/api/rooms/' + encodeURIComponent(roomId) + '/join', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || '加入失敗'; errEl.style.display='block'; return; }
+    enterRoom(roomId);
+  } catch (e) { errEl.textContent='伺服器連線失敗'; errEl.style.display='block'; }
+}
+
+async function loadRoomList() {
+  const container = document.getElementById('room-list-container');
+  container.innerHTML = '<div class="room-list-empty">載入中...</div>';
+  try {
+    const res = await fetch('/api/rooms');
+    const list = await res.json();
+    if (!list.length) { container.innerHTML = '<div class="room-list-empty">目前沒有房間，請建立一個！</div>'; return; }
+    container.innerHTML = list.map(r => `
+      <div class="room-list-item" onclick="clickRoomFromList('${r.roomId}')">
+        <div>
+          <div style="font-size:13px;font-weight:700;">${r.roomId}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">👥 ${r.participantCount} 人 · 🏆 ${r.prizeCount} 獎項</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${r.hasPassword ? '<span class="badge-lock">🔒 密碼</span>' : ''}
+          <span class="badge-users">${r.clientCount} 台連線</span>
+        </div>
+      </div>`).join('');
+  } catch { container.innerHTML = '<div class="room-list-empty">載入失敗</div>'; }
+}
+
+function clickRoomFromList(roomId) {
+  document.querySelectorAll('.lobby-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.lobby-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.lobby-tab')[1].classList.add('active');
+  document.getElementById('lobby-join').classList.add('active');
+  document.getElementById('join-room-id').value = roomId;
+  checkRoomExists();
+}
+
+function enterRoom(roomId) {
+  currentRoomId = roomId;
+  document.getElementById('lobby-overlay').style.display = 'none';
+  document.getElementById('main-app').style.display = '';
+  document.getElementById('conn-room').textContent = '房間：' + roomId;
+  connectWS(roomId);
+}
+
+function leaveRoom() {
+  if (!confirm('確定要離開此房間？')) return;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  currentRoomId = null;
+  state = { participants:[], prizes:[], winners:[], settings:{noRepeat:true,redraw:true,animation:true,soundType:'fanfare',speed:80,duration:3}, actInfo:{actName:'',orgName:'',logoData:'',bgTheme:'default',bgImage:''} };
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('lobby-overlay').style.display = 'flex';
+  document.getElementById('conn-dot').classList.remove('online');
+  document.getElementById('create-room-id').value = '';
+  document.getElementById('create-room-pass').value = '';
+  document.getElementById('join-room-id').value = '';
+  document.getElementById('join-room-pass').value = '';
+}
+
+// ── WebSocket ──
+function connectWS(roomId) {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?room=${encodeURIComponent(roomId)}`);
+
+  ws.onopen = () => {
+    document.getElementById('conn-dot').classList.add('online');
+    document.getElementById('conn-status').textContent = '已連線至伺服器';
+  };
+
+  ws.onclose = () => {
+    document.getElementById('conn-dot').classList.remove('online');
+    document.getElementById('conn-status').textContent = '連線中斷，3秒後重連...';
+    document.getElementById('conn-clients').textContent = '';
+    if (currentRoomId) setTimeout(() => connectWS(currentRoomId), 3000);
+  };
+
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    switch (msg.type) {
+      case 'FULL_STATE':
+      case 'STATE_UPDATE':
+        state = msg.state;
+        renderAll();
+        if (msg.batchWinners) showBatchWinners(msg.batchWinners);
+        break;
+      case 'DRAW_ROLLING':
+        document.getElementById('rolling-display').innerHTML = `<span>${msg.name}</span>`;
+        document.getElementById('rolling-display').classList.add('rolling');
+        break;
+      case 'CLIENTS':
+        document.getElementById('conn-clients').textContent = `目前 ${msg.count} 台裝置連線`;
+        break;
+      case 'ERROR':
+        alert('⚠️ ' + msg.message);
+        break;
+    }
+  };
+}
+
+function send(msg) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+  else alert('⚠️ 尚未連線至伺服器');
+}
+
+
+// =============================================
+// RENDER
+// =============================================
+function renderAll() {
+  updateHeader(); updateSidebar();
+  renderPrizes(); renderParticipants();
+  renderWinners(); renderDrawWinners(); renderPrizeSelect();
+  applySettings(); applyActivityInfo();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function updateHeader() {
+  const totalPrizes = state.prizes.reduce((s,p)=>s+p.qty,0);
+  const remaining = state.prizes.reduce((s,p)=>s+p.remaining,0);
+  document.getElementById('hdr-total').textContent = state.participants.length;
+  document.getElementById('hdr-prizes').textContent = totalPrizes;
+  document.getElementById('hdr-winners').textContent = state.winners.length;
+  document.getElementById('hdr-remaining').textContent = remaining;
+}
+
+function updateSidebar() {
+  const eligible = state.participants.filter(p=>!p.won&&!p.excluded).length;
+  const excluded = state.participants.filter(p=>p.excluded).length;
+  const won = state.participants.filter(p=>p.won).length;
+  const totalPrizes = state.prizes.reduce((s,p)=>s+p.qty,0);
+  const distributed = totalPrizes - state.prizes.reduce((s,p)=>s+p.remaining,0);
+  const pct = totalPrizes>0 ? Math.round(distributed/totalPrizes*100) : 0;
+  document.getElementById('sb-eligible').textContent = eligible;
+  document.getElementById('sb-excluded').textContent = excluded;
+  document.getElementById('sb-won').textContent = won;
+  document.getElementById('sb-progress-text').textContent = distributed+' / '+totalPrizes;
+  document.getElementById('sb-progress-bar').style.width = pct+'%';
+  const cp = document.getElementById('sb-current-prize');
+  const prize = state.prizes.find(p=>p.id===selectedPrizeId);
+  if (prize) {
+    const p2 = prize.qty>0 ? Math.round((prize.qty-prize.remaining)/prize.qty*100) : 0;
+    cp.innerHTML = `<div style="font-size:28px;text-align:center;margin-bottom:8px;">${prize.icon||'🎁'}</div><div style="font-weight:700;font-size:14px;text-align:center;margin-bottom:4px;">${prize.name}</div><div style="font-size:12px;color:var(--text-muted);text-align:center;margin-bottom:8px;">剩餘 <span style="color:var(--gold);font-weight:700;">${prize.remaining}</span> / ${prize.qty}</div><div class="prize-bar"><div class="prize-bar-fill" style="width:${p2}%"></div></div>`;
+  } else { cp.innerHTML = '<div class="empty-state" style="padding:16px;"><div class="icon" style="font-size:24px;">📦</div><p>尚未選擇獎項</p></div>'; }
+  const qEl = document.getElementById('sb-prize-queue');
+  if (!state.prizes.length) { qEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px;">尚未設定獎項</div>'; return; }
+  qEl.innerHTML = [...state.prizes].sort((a,b)=>a.order-b.order).map(p=>{
+    const isSel = p.id===selectedPrizeId;
+    const pct = p.qty>0 ? Math.round((p.qty-p.remaining)/p.qty*100) : 100;
+    return `<div class="prize-item" style="${isSel?'border-color:var(--gold);':''}"><div class="prize-rank" style="${isSel?'background:linear-gradient(135deg,var(--gold-dark),var(--gold));color:#1a0a00;':''}">${p.icon||'🎁'}</div><div class="prize-info"><div class="prize-name">${p.name}</div><div class="prize-qty">剩餘 ${p.remaining}/${p.qty} 份</div><div class="prize-bar"><div class="prize-bar-fill" style="width:${pct}%"></div></div></div></div>`;
+  }).join('');
+}
+
+// =============================================
+// PRIZES
+// =============================================
+function addPrize() {
+  const name = document.getElementById('new-prize-name').value.trim();
+  const qty = parseInt(document.getElementById('new-prize-qty').value);
+  const icon = document.getElementById('new-prize-icon').value.trim() || '🎁';
+  const order = parseInt(document.getElementById('new-prize-order').value) || (state.prizes.length+1);
+  if (!name) return alert('請輸入獎項名稱');
+  if (!qty||qty<1) return alert('請輸入有效數量');
+  send({ type:'ADD_PRIZE', prize:{ id:Date.now().toString(), name, qty, remaining:qty, icon, order } });
+  document.getElementById('new-prize-name').value=''; document.getElementById('new-prize-qty').value='1'; document.getElementById('new-prize-icon').value=''; document.getElementById('new-prize-order').value='';
+}
+
+function openEditPrize(id) {
+  const p = state.prizes.find(p=>p.id===id);
+  if (!p) return;
+  document.getElementById('edit-prize-id').value = p.id;
+  document.getElementById('edit-prize-name').value = p.name;
+  document.getElementById('edit-prize-qty').value = p.qty;
+  document.getElementById('edit-prize-icon').value = p.icon||'';
+  document.getElementById('edit-prize-order').value = p.order||'';
+  document.getElementById('edit-prize-modal').style.display='flex';
+}
+
+function savePrize() {
+  const id = document.getElementById('edit-prize-id').value;
+  const orig = state.prizes.find(p=>p.id===id);
+  const newQty = parseInt(document.getElementById('edit-prize-qty').value);
+  const diff = newQty - orig.qty;
+  send({ type:'EDIT_PRIZE', prize:{ ...orig, name:document.getElementById('edit-prize-name').value.trim(), qty:newQty, remaining:Math.max(0,orig.remaining+diff), icon:document.getElementById('edit-prize-icon').value.trim()||'🎁', order:parseInt(document.getElementById('edit-prize-order').value)||orig.order } });
+  closeModal('edit-prize-modal');
+}
+
+function deletePrize(id) {
+  if (!confirm('確定要刪除此獎項？')) return;
+  send({ type:'DELETE_PRIZE', id });
+}
+
+function renderPrizes() {
+  const container = document.getElementById('prize-list-container');
+  document.getElementById('prize-count-pill').textContent = state.prizes.length;
+  if (!state.prizes.length) { container.innerHTML='<div class="empty-state"><div class="icon">📦</div><h3>尚未設定獎項</h3></div>'; return; }
+  container.innerHTML = [...state.prizes].sort((a,b)=>a.order-b.order).map(p=>{
+    const pct = p.qty>0 ? Math.round((p.qty-p.remaining)/p.qty*100) : 100;
+    return `<div class="prize-item"><div class="prize-rank">${p.icon||'🎁'}</div><div class="prize-info"><div class="prize-name">${p.name}</div><div class="prize-qty">剩餘 <strong style="color:var(--gold)">${p.remaining}</strong> / ${p.qty} 份 · 排序 ${p.order}</div><div class="prize-bar"><div class="prize-bar-fill" style="width:${pct}%"></div></div></div><div class="prize-actions"><button class="btn btn-outline btn-sm" onclick="openEditPrize('${p.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="deletePrize('${p.id}')">🗑️</button></div></div>`;
+  }).join('');
+  const wf = document.getElementById('winner-filter-prize');
+  const cur = wf.value;
+  wf.innerHTML = '<option value="">所有獎項</option>' + state.prizes.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  wf.value = cur;
+}
+
+function renderPrizeSelect() {
+  const sel = document.getElementById('draw-prize-select');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— 請選擇獎項 —</option>' + [...state.prizes].sort((a,b)=>a.order-b.order).map(p=>`<option value="${p.id}" ${p.remaining===0?'disabled':''}>${p.icon||'🎁'} ${p.name} (剩餘 ${p.remaining}/${p.qty})</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+function loadSamplePrizes() {
+  const samples = [{name:'特等獎 Apple Vision Pro',qty:1,icon:'🥇',order:1},{name:'一等獎 iPhone 16 Pro',qty:5,icon:'🥈',order:2},{name:'二等獎 AirPods Pro',qty:10,icon:'🥉',order:3},{name:'三等獎 Apple Watch',qty:20,icon:'🎖️',order:4},{name:'紀念獎 購物禮券 $500',qty:50,icon:'🎁',order:5},{name:'參與獎 環保袋',qty:100,icon:'🛍️',order:6}];
+  samples.forEach(s => send({ type:'ADD_PRIZE', prize:{ id:Date.now().toString()+Math.random(), ...s, remaining:s.qty } }));
+}
+
+// ── 獎項批次匯入 ──
+let _pendingPrizeImport = [];
+
+function isEmoji(str) {
+  if (!str || str.length > 4) return false;
+  return /\p{Emoji}/u.test(str);
+}
+
+function importPrizes() {
+  const text = document.getElementById('prize-import-text').value.trim();
+  if (!text) return alert('請輸入獎項資料');
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const nextOrder = () => (state.prizes.length > 0 ? Math.max(...state.prizes.map(p => p.order||0)) : 0) + _pendingPrizeImport.length + 1;
+
+  const parsed = [];
+  const errors = [];
+
+  lines.forEach((line, i) => {
+    const parts = line.split(',').map(s => s.trim());
+    let order, icon, name, qty, err = null;
+
+    if (parts.length === 2) {
+      [name, qty] = parts;
+      icon = '🎁'; order = nextOrder() + i;
+    } else if (parts.length === 3) {
+      if (isEmoji(parts[0])) {
+        [icon, name, qty] = parts; order = nextOrder() + i;
+      } else if (!isNaN(Number(parts[0]))) {
+        [order, name, qty] = parts; icon = '🎁';
+        order = parseInt(order);
+      } else {
+        err = '無法辨識欄位格式（3欄須為「圖示,名稱,數量」或「排序,名稱,數量」）';
+        name = parts[1]; qty = parts[2]; icon = '🎁'; order = nextOrder() + i;
+      }
+    } else if (parts.length >= 4) {
+      [order, icon, name, qty] = parts;
+      order = parseInt(order);
+    } else {
+      errors.push(`第 ${i+1} 行：資料不足，略過`);
+      return;
+    }
+
+    qty = parseInt(qty);
+    if (!name) { errors.push(`第 ${i+1} 行：名稱為空，略過`); return; }
+    if (!qty || qty < 1) { errors.push(`第 ${i+1} 行：數量無效（${qty}），略過`); return; }
+    if (isNaN(order) || order < 1) order = nextOrder() + i;
+
+    const isDupExisting = state.prizes.some(p => p.name === name);
+    const isDupBatch    = parsed.some(p => p.name === name);
+    const reasons = [];
+    if (isDupExisting) reasons.push('與現有獎項名稱重複');
+    if (isDupBatch)    reasons.push('本批次名稱重複');
+
+    parsed.push({ id: Date.now().toString() + Math.random() + i, order, icon: icon||'🎁', name, qty, remaining: qty, reasons, parseErr: err });
+  });
+
+  if (!parsed.length) {
+    return alert(errors.length ? `無有效資料。\n${errors.join('\n')}` : '沒有有效資料');
+  }
+
+  _pendingPrizeImport = parsed;
+  renderPrizeImportPreview(parsed, errors);
+  document.getElementById('prize-import-modal').style.display = 'flex';
+}
+
+function renderPrizeImportPreview(parsed, errors=[]) {
+  const clean = parsed.filter(p => p.reasons.length === 0);
+  const dups  = parsed.filter(p => p.reasons.length > 0);
+  const summary = document.getElementById('prize-import-summary');
+  summary.innerHTML = `
+    <span style="background:rgba(0,229,160,0.15);color:var(--success);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;">✅ 新增 ${clean.length} 筆</span>
+    ${dups.length > 0 ? `<span style="background:rgba(255,69,69,0.15);color:var(--danger);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;">⚠️ 重複 ${dups.length} 筆</span>` : ''}
+    <span style="background:rgba(255,255,255,0.06);color:var(--text-muted);padding:6px 14px;border-radius:8px;font-size:13px;">共 ${parsed.length} 筆</span>
+  `;
+  const btn = document.getElementById('prize-import-confirm-btn');
+  btn.textContent = `✅ 確認匯入 ${clean.length} 筆`;
+  btn.disabled = clean.length === 0;
+
+  const tbody = document.getElementById('prize-import-tbody');
+  tbody.innerHTML = parsed.map(p => {
+    const hasDup = p.reasons.length > 0;
+    const rowBg  = hasDup ? 'background:rgba(255,69,69,0.05);' : '';
+    const status = hasDup
+      ? `<span style="background:rgba(255,69,69,0.15);color:var(--danger);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;">⚠️ 重複</span>`
+      : `<span style="background:rgba(0,229,160,0.15);color:var(--success);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;">✅ 新增</span>`;
+    const remarks = [...p.reasons, ...(p.parseErr ? [p.parseErr] : [])].join('；');
+    return `<tr style="${rowBg}border-bottom:1px solid rgba(255,255,255,0.04);">
+      <td style="padding:9px 12px;">${status}</td>
+      <td style="padding:9px 12px;font-size:18px;">${p.icon||'🎁'}</td>
+      <td style="padding:9px 12px;font-weight:600;${hasDup?'color:var(--text-muted);text-decoration:line-through;':''}">${p.name}</td>
+      <td style="padding:9px 12px;color:var(--gold);font-weight:700;">${p.qty}</td>
+      <td style="padding:9px 12px;color:var(--text-muted);">${p.order}</td>
+      <td style="padding:9px 12px;font-size:11px;color:var(--danger);">${remarks}</td>
+    </tr>`;
+  }).join('');
+
+  if (errors.length) {
+    tbody.innerHTML += `<tr><td colspan="6" style="padding:10px 12px;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);">⚠️ 略過行：${errors.join('、')}</td></tr>`;
+  }
+}
+
+function confirmPrizeImport() {
+  const skipDup = document.getElementById('prize-skip-dup').checked;
+  let toImport = _pendingPrizeImport;
+  if (skipDup) toImport = toImport.filter(p => p.reasons.length === 0);
+  if (!toImport.length) { alert('沒有可匯入的資料'); return; }
+  toImport.forEach(p => {
+    const { reasons, parseErr, ...clean } = p;
+    send({ type:'ADD_PRIZE', prize: clean });
+  });
+  document.getElementById('prize-import-text').value = '';
+  closeModal('prize-import-modal');
+  _pendingPrizeImport = [];
+}
+
+// =============================================
+// 重複偵測引擎（唯一版本）
+// 同名判定規則：
+//   雙方都有碼 → 碼相同=重複，碼不同=確定不同人（直接放行）
+//   雙方都沒碼 → 同名視為重複（無法區分）
+//   新增有碼，現有無碼 → WARN（無法核對，待人工確認）
+//   新增無碼，現有有碼 → 重複（新增者無碼無法自證不同人）
+// =============================================
+function nameDupCheck(incoming, existing) {
+  if (incoming.name !== existing.name) return 'ok';
+  const inHas = !!(incoming.idno && incoming.idno.trim());
+  const exHas = !!(existing.idno && existing.idno.trim());
+  if (inHas && exHas)
+    return incoming.idno.trim() === existing.idno.trim() ? 'dup' : 'ok'; // 碼不同=確定不同人
+  if (!inHas && !exHas) return 'dup';
+  if (!inHas &&  exHas) return 'dup';
+  if ( inHas && !exHas) return 'warn';
+  return 'ok';
+}
+function isConfirmedDup(reasons) {
+  return reasons.length > 0 && !reasons.every(r => r.includes('待確認') || r.includes('無法核對'));
+}
+function isWarnOnly(reasons) {
+  return reasons.length > 0 && reasons.every(r => r.includes('待確認') || r.includes('無法核對'));
+}
+
+function importParticipants() {
+  const text = document.getElementById('import-text').value.trim();
+  if (!text) return alert('請貼上參與者名單');
+  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  const parsed = [];
+  lines.forEach((line, lineIdx) => {
+    const parts = line.split(',').map(s=>s.trim());
+    let pid='', name='', idno='';
+    if (parts.length>=3) { pid=parts[0]; name=parts[1]; idno=parts[2]; }
+    else if (parts.length===2) { pid=parts[0]; name=parts[1]; }
+    else { name=parts[0]; pid='P'+String(state.participants.length+parsed.length+1).padStart(4,'0'); }
+    if (!name) return;
+    parsed.push({ id:Date.now().toString()+Math.random()+lineIdx, pid, name, idno, won:false, excluded:false, wonPrize:'' });
+  });
+  if (!parsed.length) return alert('沒有有效資料');
+
+  function calcDupReasons(p) {
+    const reasons = [];
+    if (p.pid && state.participants.some(e => e.pid && e.pid === p.pid))
+      reasons.push(`編號「${p.pid}」已存在`);
+    let nameVsExist = 'ok';
+    for (const e of state.participants) {
+      const r = nameDupCheck(p, e);
+      if (r === 'dup')  { nameVsExist = 'dup';  break; }
+      if (r === 'warn') { nameVsExist = 'warn'; }
+    }
+    if (nameVsExist === 'dup')
+      reasons.push(`姓名「${p.name}」與現有名單重複`);
+    else if (nameVsExist === 'warn')
+      reasons.push(`姓名「${p.name}」與現有同名者無法核對（現有者無身分證碼）`);
+    if (p.idno && state.participants.some(e => e.idno && e.idno === p.idno))
+      reasons.push(`身分證後五碼「${p.idno}」已存在`);
+    if (p.pid && parsed.filter(x => x !== p && x.pid && x.pid === p.pid).length > 0)
+      reasons.push('本批次編號重複');
+    let nameBatch = 'ok';
+    for (const x of parsed) {
+      if (x === p) continue;
+      const r = nameDupCheck(p, x);
+      if (r === 'dup')  { nameBatch = 'dup';  break; }
+      if (r === 'warn') { nameBatch = 'warn'; }
+    }
+    if (nameBatch === 'dup')       reasons.push('本批次姓名重複');
+    else if (nameBatch === 'warn') reasons.push('本批次同名（身分證碼待確認）');
+    return reasons;
+  }
+
+  const previewed = parsed.map(p => ({ ...p, dupReasons: calcDupReasons(p) }));
+  _pendingImport = previewed;
+  renderImportPreview(previewed);
+  document.getElementById('import-preview-modal').style.display='flex';
+}
+
+function renderImportPreview(previewed) {
+  const pureNew   = previewed.filter(p => p.dupReasons.length === 0).length;
+  const confirmed = previewed.filter(p => isConfirmedDup(p.dupReasons)).length;
+  const warned    = previewed.filter(p => isWarnOnly(p.dupReasons)).length;
+  const sumEl = document.getElementById('import-preview-summary');
+  sumEl.innerHTML = `
+    <span style="background:rgba(0,229,160,0.15);color:var(--success);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;">✅ 新增 ${pureNew} 筆</span>
+    ${confirmed>0?`<span style="background:rgba(255,69,69,0.15);color:var(--danger);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;">⚠️ 重複 ${confirmed} 筆</span>`:''}
+    ${warned>0?`<span style="background:rgba(245,200,66,0.15);color:var(--gold);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;">❓ 待確認 ${warned} 筆</span>`:''}
+    <span style="background:rgba(255,255,255,0.06);color:var(--text-muted);padding:6px 14px;border-radius:8px;font-size:13px;">共 ${previewed.length} 筆</span>
+  `;
+  const btn = document.getElementById('import-confirm-btn');
+  btn.textContent = pureNew+warned > 0 ? `✅ 確認匯入 ${pureNew+warned} 筆（略過 ${confirmed} 筆確定重複）` : '⚠️ 無新資料可匯入';
+  btn.disabled = pureNew+warned === 0;
+
+  const tbody = document.getElementById('import-preview-tbody');
+  tbody.innerHTML = previewed.map(p => {
+    const cDup  = isConfirmedDup(p.dupReasons);
+    const cWarn = isWarnOnly(p.dupReasons);
+    let rowBg='', statusTag='';
+    if (cDup) {
+      rowBg = 'background:rgba(255,69,69,0.05);';
+      statusTag = `<span style="background:rgba(255,69,69,0.15);color:var(--danger);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;">⚠️ 重複</span>`;
+    } else if (cWarn) {
+      rowBg = 'background:rgba(245,200,66,0.04);';
+      statusTag = `<span style="background:rgba(245,200,66,0.15);color:var(--gold);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;">❓ 待確認</span>`;
+    } else {
+      statusTag = `<span style="background:rgba(0,229,160,0.15);color:var(--success);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;">✅ 新增</span>`;
+    }
+    return `<tr style="${rowBg}border-bottom:1px solid rgba(255,255,255,0.04);">
+      <td style="padding:9px 12px;">${statusTag}</td>
+      <td style="padding:9px 12px;font-family:'Consolas',monospace;font-size:12px;color:var(--accent);">${p.pid||'—'}</td>
+      <td style="padding:9px 12px;font-weight:600;${cDup?'color:var(--text-muted);text-decoration:line-through;':''}">${p.name}</td>
+      <td style="padding:9px 12px;font-family:'Consolas',monospace;font-size:12px;color:var(--text-muted);">${p.idno||'—'}</td>
+      <td style="padding:9px 12px;font-size:11px;color:${cDup?'var(--danger)':cWarn?'var(--gold)':'var(--text-muted)'};">${p.dupReasons.join('、')||''}</td>
+    </tr>`;
+  }).join('');
+}
+
+function confirmImport() {
+  const skipDup = document.getElementById('import-skip-dup').checked;
+  let toImport = _pendingImport;
+  if (skipDup) toImport = toImport.filter(p => !isConfirmedDup(p.dupReasons));
+  if (!toImport.length) { alert('沒有可匯入的資料'); return; }
+  const clean = toImport.map(({ dupReasons, ...p }) => p);
+  send({ type:'IMPORT_PARTICIPANTS', participants:clean });
+  document.getElementById('import-text').value='';
+  closeModal('import-preview-modal');
+  _pendingImport = [];
+}
+
+// ── 單筆新增即時重複偵測 ──
+function checkSingleDup() {
+  const pid  = (document.getElementById('new-p-id')?.value||'').trim();
+  const name = (document.getElementById('new-p-name')?.value||'').trim();
+  const idno = (document.getElementById('new-p-idno')?.value||'').trim();
+  const hint = document.getElementById('single-dup-hint');
+  if (!hint) return;
+  const msgs = [];
+
+  if (pid && state.participants.some(p => p.pid && p.pid === pid))
+    msgs.push(`⚠️ 編號「${pid}」已存在`);
+
+  if (name) {
+    let nameResult = 'ok';
+    for (const e of state.participants) {
+      const r = nameDupCheck({name, idno}, e);
+      if (r === 'dup')  { nameResult = 'dup';  break; }
+      if (r === 'warn') { nameResult = 'warn'; }
+    }
+    if (nameResult === 'dup')
+      msgs.push(`⚠️ 姓名「${name}」已存在（判定為同一人）`);
+    else if (nameResult === 'warn')
+      msgs.push(`❓ 姓名「${name}」與現有同名者無法核對身分證碼，請確認是否為同一人`);
+  }
+
+  if (idno && state.participants.some(p => p.idno && p.idno === idno))
+    msgs.push(`⚠️ 身分證後五碼「${idno}」已存在`);
+
+  if (msgs.length) {
+    hint.innerHTML = msgs.map(m =>
+      m.startsWith('❓')
+        ? `<span style="color:var(--gold);">${m}</span>`
+        : m
+    ).join('<br>');
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+
+// ── 單筆新增 ──
+function addSingleParticipant() {
+  const pid  = document.getElementById('new-p-id').value.trim();
+  const name = document.getElementById('new-p-name').value.trim();
+  const idno = document.getElementById('new-p-idno').value.trim();
+  if (!name) return alert('請輸入姓名');
+
+  const reasons = [];
+  if (pid && state.participants.some(p => p.pid && p.pid === pid))
+    reasons.push(`編號「${pid}」`);
+  let nameResult = 'ok';
+  for (const e of state.participants) {
+    const r = nameDupCheck({name, idno}, e);
+    if (r === 'dup')  { nameResult = 'dup';  break; }
+    if (r === 'warn') { nameResult = 'warn'; }
+  }
+  if (nameResult === 'dup')  reasons.push(`姓名「${name}」（身分證碼相符，判定為同一人）`);
+  if (idno && state.participants.some(p => p.idno && p.idno === idno))
+    reasons.push(`身分證後五碼「${idno}」`);
+
+  if (reasons.length > 0) {
+    if (!confirm(`⚠️ 偵測到重複：${reasons.join('、')} 已存在。\n確定仍要新增此人？`)) return;
+  } else if (nameResult === 'warn') {
+    if (!confirm(`❓ 姓名「${name}」與現有同名者無法核對身分證碼（現有者無碼）。\n確定仍要新增此人？`)) return;
+  }
+
+  const finalPid = pid || 'P'+String(state.participants.length+1).padStart(4,'0');
+  send({ type:'ADD_PARTICIPANT', participant:{ id:Date.now().toString()+Math.random(), pid:finalPid, name, idno, won:false, excluded:false, wonPrize:'' } });
+  document.getElementById('new-p-id').value = '';
+  document.getElementById('new-p-name').value = '';
+  document.getElementById('new-p-idno').value = '';
+  const hint = document.getElementById('single-dup-hint');
+  if (hint) hint.style.display = 'none';
+}
+
+function renderParticipants() {
+  const q      = (document.getElementById('p-search')?.value||'').toLowerCase();
+  const filter = document.getElementById('p-filter')?.value || '';
+  const tbody  = document.getElementById('participant-tbody');
+  const emptyEl = document.getElementById('participant-empty');
+
+  if (!state.participants.length) {
+    tbody.innerHTML = '';
+    emptyEl.style.display = 'block';
+    document.getElementById('participant-count-pill').textContent = '0';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  function getClaimed(p) {
+    const w = state.winners.find(w => w.participantId === p.id);
+    return w ? w.claimed : false;
+  }
+
+  let list = state.participants.filter(p =>
+    p.name.toLowerCase().includes(q) ||
+    p.pid.toLowerCase().includes(q) ||
+    (p.idno||'').toLowerCase().includes(q)
+  );
+
+  if (filter === 'pending')            list = list.filter(p => !p.won && !p.excluded);
+  else if (filter === 'won')           list = list.filter(p => p.won);
+  else if (filter === 'won-unclaimed') list = list.filter(p => p.won && !getClaimed(p));
+  else if (filter === 'won-claimed')   list = list.filter(p => p.won && getClaimed(p));
+  else if (filter === 'excluded')      list = list.filter(p => p.excluded);
+
+  const pillText = (filter || q)
+    ? `${list.length} / ${state.participants.length}`
+    : state.participants.length;
+  document.getElementById('participant-count-pill').textContent = pillText;
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">沒有符合條件的參與者</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(p => {
+    const claimed = getClaimed(p);
+    let tag = `<span class="tag tag-active">待抽獎</span>`;
+    if (p.excluded) {
+      tag = `<span class="tag tag-excluded">已排除</span>`;
+    } else if (p.won) {
+      tag = claimed
+        ? `<span class="tag tag-won">✅ 已領獎 · ${p.wonPrize}</span>`
+        : `<span class="tag" style="background:rgba(255,69,69,0.15);color:var(--danger);">🔴 未領獎 · ${p.wonPrize}</span>`;
+    }
+    const idnoCell = p.idno
+      ? `<span style="font-family:'Consolas',monospace;font-size:12px;letter-spacing:2px;color:var(--text-muted);">${p.idno}</span>`
+      : `<span style="color:rgba(255,255,255,0.2);font-size:11px;">—</span>`;
+    return `<tr>
+      <td style="color:var(--text-muted);font-size:11px;">${state.participants.indexOf(p)+1}</td>
+      <td style="font-family:'Consolas',monospace;font-size:12px;color:var(--accent);">${p.pid}</td>
+      <td style="font-weight:600;">${p.name}</td>
+      <td>${idnoCell}</td>
+      <td>${tag}</td>
+      <td><div style="display:flex;gap:4px;">
+        <button class="btn btn-outline btn-sm" onclick="toggleExclude('${p.id}')" title="${p.excluded?'取消排除':'排除'}">${p.excluded?'✅':'🚫'}</button>
+        ${p.won ? `<button class="btn btn-outline btn-sm" onclick="removeWinner('${p.id}')" title="移回抽獎池">🔄</button>` : ''}
+        <button class="btn btn-danger btn-sm" onclick="deleteParticipant('${p.id}')">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function toggleExclude(id) { send({ type:'TOGGLE_EXCLUDE', id }); }
+function removeWinner(id) { if (!confirm('確定要將此人移回抽獎池？')) return; send({ type:'REMOVE_WINNER', id }); }
+function deleteParticipant(id) { send({ type:'DELETE_PARTICIPANT', id }); }
+function clearWinners() { if (!confirm('確定要重置所有中獎狀態？')) return; send({ type:'CLEAR_WINNERS' }); }
+function clearAll() { if (!confirm('確定要清除所有參與者？')) return; send({ type:'CLEAR_PARTICIPANTS' }); }
+
+function loadSampleParticipants() {
+  const names = ['王小明','李小花','張大偉','陳美玲','林建宏','黃淑珍','吳志豪','周雅婷','鄭國安','謝惠芳','許仁傑','蔡美慧','楊志明','盧秀英','洪建志','游淑芬','葉俊宏','賴雅雯','蕭俊傑','鍾淑華'];
+  const list = names.map((name,i) => ({ id:Date.now().toString()+Math.random(), pid:'P'+String(state.participants.length+i+1).padStart(4,'0'), name, won:false, excluded:false, wonPrize:'' }));
+  send({ type:'IMPORT_PARTICIPANTS', participants:list });
+}
+
+function exportParticipants() {
+  const csv = '\uFEFF編號,姓名,身分證後五碼,狀態,中獎獎項\n' +
+    state.participants.map(p=>`${p.pid},"${p.name}",${p.idno||''},${p.won?'已中獎':p.excluded?'已排除':'待抽獎'},${p.wonPrize||''}`).join('\n');
+  downloadFile('participants.csv', csv, 'text/csv;charset=utf-8;');
+}
+
+// =============================================
+// DRAW
+// =============================================
+function selectDrawPrize() {
+  selectedPrizeId = document.getElementById('draw-prize-select').value;
+  const prize = state.prizes.find(p=>p.id===selectedPrizeId);
+  document.getElementById('draw-prize-display').textContent = prize ? `${prize.icon||'🎁'} ${prize.name} · 剩餘 ${prize.remaining} 份` : '— 請先選擇獎項 —';
+  renderDrawWinners(); updateSidebar();
+}
+
+function getEligible() {
+  return state.participants.filter(p => {
+    if (p.excluded) return false;
+    if (state.settings.noRepeat && p.won) return false;
+    return true;
+  });
+}
+
+function setDrawUI(phase) {
+  const btnDraw = document.getElementById('btn-draw');
+  const btnPause = document.getElementById('btn-pause');
+  const btnStop = document.getElementById('btn-stop-all');
+  if (phase==='idle') { btnDraw.style.display='inline-flex'; btnDraw.disabled=false; btnDraw.textContent='🎰 開始抽獎'; btnPause.style.display='none'; btnStop.style.display='none'; }
+  else if (phase==='running') { btnDraw.style.display='none'; btnPause.style.display='inline-flex'; btnPause.disabled=false; btnPause.textContent='⏸ 暫停'; btnStop.style.display='inline-flex'; }
+  else if (phase==='paused') { btnDraw.style.display='inline-flex'; btnDraw.disabled=false; btnDraw.textContent='▶️ 繼續抽獎'; btnPause.style.display='none'; btnStop.style.display='inline-flex'; }
+}
+
+function setStatus(msg, color) {
+  const el = document.getElementById('draw-status-bar');
+  el.textContent = msg; el.style.color = color||'var(--text-muted)';
+}
+
+function startDraw() {
+  if (!selectedPrizeId) return alert('請先選擇獎項');
+  const prize = state.prizes.find(p=>p.id===selectedPrizeId);
+  if (!prize||prize.remaining<=0) return alert('此獎項已全數抽出');
+  const mode = document.getElementById('draw-mode').value;
+  if (mode==='batch') {
+    const eligible = getEligible();
+    if (!eligible.length) return alert('沒有符合資格的參與者');
+    const count = parseInt(document.getElementById('batch-count').value)||prize.remaining;
+    send({ type:'DRAW_BATCH', prizeId:selectedPrizeId, count });
+    return;
+  }
+  pauseRequested=false; continuousMode=true;
+  setDrawUI('running'); runOneDraw();
+}
+
+function runOneDraw() {
+  if (pauseRequested) { continuousMode=false; setDrawUI('paused'); setStatus('已暫停，按「繼續抽獎」繼續','var(--gold)'); return; }
+  const prize = state.prizes.find(p=>p.id===selectedPrizeId);
+  if (!prize||prize.remaining<=0) { continuousMode=false; setDrawUI('idle'); setStatus(`🎉 ${prize?prize.name:''} 獎項已全部抽出！`,'var(--success)'); document.getElementById('rolling-display').innerHTML=`<span style="color:var(--success);font-size:22px;">🎉 全部抽完！</span>`; return; }
+  const eligible = getEligible();
+  if (!eligible.length) { continuousMode=false; setDrawUI('idle'); setStatus('⚠️ 沒有符合資格的參與者','var(--danger)'); return; }
+  const display = document.getElementById('rolling-display');
+  display.classList.add('rolling');
+  setStatus(`正在抽第 ${prize.qty-prize.remaining+1} / ${prize.qty} 位...`,'var(--text-muted)');
+  const speed = parseInt(document.getElementById('setting-speed')?.value||state.settings.speed);
+  const duration = (parseFloat(document.getElementById('setting-duration')?.value)||state.settings.duration)*1000;
+  const startTime = Date.now();
+  drawInterval = setInterval(() => {
+    const rand = eligible[Math.floor(Math.random()*eligible.length)];
+    display.innerHTML = `<span>${rand.name}</span>`;
+    currentCandidate = rand;
+    // broadcast rolling to other devices
+    send({ type:'DRAW_ROLLING', name:rand.name });
+    if (Date.now()-startTime >= duration) {
+      clearInterval(drawInterval); display.classList.remove('rolling');
+      doConfirmAndNext();
+    }
+  }, speed);
+}
+
+function doConfirmAndNext() {
+  if (!currentCandidate) return;
+  const prize = state.prizes.find(p=>p.id===selectedPrizeId);
+  if (!prize) return;
+  // 送給 server 確認，server 會廣播結果
+  send({ type:'DRAW_WINNER', participantId:currentCandidate.id, prizeId:prize.id });
+  const winnerName = currentCandidate.name;
+  const winnerPid = currentCandidate.pid;
+  currentCandidate = null;
+  const display = document.getElementById('rolling-display');
+  display.innerHTML = `<span style="color:var(--gold);font-size:30px;text-shadow:0 0 30px rgba(245,200,66,0.7);">🎊 ${winnerName}</span>`;
+  setStatus(`✅ ${winnerPid} ${winnerName} 得獎！`,'var(--success)');
+  if (state.settings.animation) { showWinnerPopup(winnerName, winnerPid, prize.name); fireConfetti(); }
+  playWinSound();
+  const delay = state.settings.animation ? 2800 : 1200;
+  setTimeout(() => { if (continuousMode&&!pauseRequested) runOneDraw(); else if (!continuousMode) setDrawUI('idle'); }, delay);
+}
+
+function pauseContinuousDraw() { pauseRequested=true; clearInterval(drawInterval); document.getElementById('rolling-display').classList.remove('rolling'); continuousMode=false; setDrawUI('paused'); setStatus('已暫停','var(--gold)'); }
+function stopAllDraw() { pauseRequested=true; continuousMode=false; clearInterval(drawInterval); currentCandidate=null; document.getElementById('rolling-display').classList.remove('rolling'); document.getElementById('rolling-display').innerHTML='<span style="color:var(--text-muted);font-size:20px;font-weight:400;">等待抽獎...</span>'; setDrawUI('idle'); setStatus('',''); }
+
+function showBatchWinners(winners) {
+  const display = document.getElementById('rolling-display');
+  const div = document.createElement('div'); div.className='multi-winner-grid';
+  winners.forEach((w,i) => { const cell=document.createElement('div'); cell.className='multi-winner-cell'; cell.style.animationDelay=(i*0.05)+'s'; cell.innerHTML=`<div class="name">${w.name}</div><div class="id">${w.pid}</div>`; div.appendChild(cell); });
+  display.innerHTML=''; display.appendChild(div);
+  if (state.settings.animation) fireConfetti();
+}
+
+// =============================================
+// WINNERS
+// =============================================
+function renderWinners() {
+  const filter = document.getElementById('winner-filter-prize')?.value||'';
+  const container = document.getElementById('winner-list-container');
+  let winners = filter ? state.winners.filter(w=>w.prizeId===filter) : state.winners;
+  winners = [...winners].reverse();
+  if (!winners.length) { container.innerHTML='<div class="empty-state"><div class="icon">🎊</div><h3>尚無中獎紀錄</h3></div>'; return; }
+  container.innerHTML = winners.map((w,i) => {
+    const p = state.participants.find(p=>p.id===w.participantId);
+    const idnoHtml = (p?.idno) ? `<span style="font-family:'Consolas',monospace;font-size:11px;color:var(--text-muted);background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;margin-left:6px;letter-spacing:1px;">${p.idno}</span>` : '';
+    return `<div class="winner-item">
+      <div class="winner-idx">${String(winners.length-i).padStart(3,'0')}</div>
+      <div class="winner-info">
+        <div class="winner-name">${w.name}${idnoHtml}</div>
+        <div class="winner-id">${w.pid} · ${w.time}</div>
+      </div>
+      <div class="winner-prize">${w.prizeName}</div>
+      <div class="winner-status ${w.claimed?'status-claimed':'status-unclaimed'}" onclick="toggleClaimed('${w.participantId}','${w.prizeId}')" style="cursor:pointer;" title="點擊切換領獎狀態">
+        ${w.claimed?'✅ 已領獎':'⏳ 未領獎'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderDrawWinners() {
+  const container = document.getElementById('draw-winner-list');
+  if (!selectedPrizeId) {
+    container.innerHTML='<div class="empty-state"><div class="icon">🎫</div><h3>尚無中獎紀錄</h3><p>選擇獎項並開始抽獎</p></div>';
+    return;
+  }
+  const list = state.winners.filter(w => w.prizeId === selectedPrizeId);
+  if (!list.length) {
+    container.innerHTML='<div class="empty-state"><div class="icon">🎫</div><h3>尚無中獎紀錄</h3><p>開始抽獎後，中獎者將顯示於此</p></div>';
+    return;
+  }
+  container.innerHTML = [...list].reverse().map((w, i) => {
+    const p = state.participants.find(p=>p.id===w.participantId);
+    const idnoHtml = (p?.idno) ? `<span style="font-family:'Consolas',monospace;font-size:11px;color:var(--text-muted);background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;margin-left:6px;letter-spacing:1px;">${p.idno}</span>` : '';
+    return `<div class="winner-item">
+      <div class="winner-idx">#${list.length - i}</div>
+      <div class="winner-info">
+        <div class="winner-name">${w.name}${idnoHtml}</div>
+        <div class="winner-id">${w.pid} · ${w.time}</div>
+      </div>
+      <div class="winner-prize">${w.prizeName}</div>
+      <div class="winner-status ${w.claimed?'status-claimed':'status-unclaimed'}" onclick="toggleClaimed('${w.participantId}','${w.prizeId}')" style="cursor:pointer;">
+        ${w.claimed?'✅ 已領獎':'⏳ 未領獎'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleClaimed(pId, prId) { send({ type:'TOGGLE_CLAIMED', participantId:pId, prizeId:prId }); }
+
+// =============================================
+// EXPORT
+// =============================================
+function exportWinners() {
+  const csv = '\uFEFF序號,編號,姓名,身分證後五碼,獎項,中獎時間,領獎狀態\n' + state.winners.map((w,i) => {
+    const p = state.participants.find(p=>p.id===w.participantId);
+    return `${i+1},${w.pid},"${w.name}",${p?.idno||''},"${w.prizeName}",${w.time},${w.claimed?'已領獎':'未領獎'}`;
+  }).join('\n');
+  downloadFile('中獎名單.csv', csv, 'text/csv;charset=utf-8;');
+}
+function exportWinnersJSON() { downloadFile('中獎名單.json', JSON.stringify(state.winners,null,2), 'application/json'); }
+function exportAll() { downloadFile('抽獎系統備份.json', JSON.stringify(state,null,2), 'application/json'); }
+function importAll(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader(); r.onload = ev => { try { send({ type:'RESTORE_STATE', state:JSON.parse(ev.target.result) }); alert('✅ 資料還原成功'); } catch { alert('❌ 檔案格式錯誤'); } }; r.readAsText(file);
+}
+function downloadFile(filename, content, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content],{type})); a.download = filename; a.click();
+}
+
+// =============================================
+// SETTINGS
+// =============================================
+function toggleSetting(key) {
+  const newSettings = { ...state.settings, [key]: !state.settings[key] };
+  send({ type:'UPDATE_SETTINGS', settings:newSettings });
+}
+function saveSetting() {
+  send({ type:'UPDATE_SETTINGS', settings:{ ...state.settings,
+    speed: parseInt(document.getElementById('setting-speed').value),
+    duration: parseFloat(document.getElementById('setting-duration').value)
+  }});
+}
+function saveSoundSetting() {
+  const val = document.getElementById('setting-sound').value;
+  send({ type:'UPDATE_SETTINGS', settings:{ ...state.settings, soundType: val } });
+}
+function applySettings() {
+  const map = { 'noRepeat':'toggle-no-repeat', 'redraw':'toggle-redraw', 'animation':'toggle-animation' };
+  Object.entries(map).forEach(([k,id]) => { const el=document.getElementById(id); if(el) el.classList.toggle('on', state.settings[k]!==false); });
+  const sp = document.getElementById('setting-speed'); if(sp) sp.value = state.settings.speed;
+  const dur = document.getElementById('setting-duration'); if(dur) dur.value = state.settings.duration;
+  const snd = document.getElementById('setting-sound');
+  if(snd && document.activeElement !== snd) snd.value = state.settings.soundType || 'fanfare';
+}
+function resetAll() { if (!confirm('⚠️ 確定要清除所有資料？')) return; send({ type:'RESET_ALL' }); }
+
+// =============================================
+// ACTIVITY INFO
+// =============================================
+function saveActivityInfo() {
+  const actName = document.getElementById('setting-act-name')?.value||'';
+  const orgName = document.getElementById('setting-org-name')?.value||'';
+  const actInfo = { ...state.actInfo, actName, orgName };
+  send({ type:'UPDATE_ACT_INFO', actInfo });
+}
+
+function applyActivityInfo() {
+  const info = state.actInfo || {};
+  const actEl = document.getElementById('setting-act-name');
+  if (actEl && document.activeElement !== actEl) actEl.value = info.actName||'';
+  const orgEl = document.getElementById('setting-org-name');
+  if (orgEl && document.activeElement !== orgEl) orgEl.value = info.orgName||'';
+  document.getElementById('hdr-org-name').textContent = info.orgName || '企業抽獎系統';
+  document.getElementById('hdr-act-name').textContent = info.actName || '雲端版';
+  if (info.logoData) {
+    document.getElementById('hdr-logo-text').style.display='none';
+    document.getElementById('hdr-logo-img').style.display='block';
+    document.getElementById('hdr-logo-src').src = info.logoData;
+    document.getElementById('logo-preview').style.display='block';
+    document.getElementById('logo-preview-img').src = info.logoData;
+  } else {
+    document.getElementById('hdr-logo-text').style.display='';
+    document.getElementById('hdr-logo-img').style.display='none';
+    document.getElementById('logo-preview').style.display='none';
+  }
+  const popOrgLabel = document.getElementById('popup-org-name-label');
+  if (popOrgLabel) popOrgLabel.textContent = info.orgName || '';
+  applyBgTheme(info.bgTheme||'default', info.bgImage||'');
+  renderThemeSwatches(info.bgTheme||'default');
+  const bgPreview = document.getElementById('bg-img-preview');
+  const bgThumb   = document.getElementById('bg-img-thumb');
+  const bgName    = document.getElementById('bg-img-name');
+  if (bgPreview && bgThumb && bgName) {
+    if (info.bgImage) { bgThumb.src=info.bgImage; bgPreview.style.display='block'; bgName.textContent='已設定自訂背景'; }
+    else { bgPreview.style.display='none'; bgName.textContent=''; }
+  }
+}
+
+function uploadLogo(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { send({ type:'UPDATE_ACT_INFO', actInfo:{ ...state.actInfo, logoData:ev.target.result } }); };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+function clearLogo() {
+  send({ type:'UPDATE_ACT_INFO', actInfo:{ ...state.actInfo, logoData:'' } });
+}
+
+// =============================================
+// BACKGROUND THEMES
+// =============================================
+const BG_THEMES = [
+  { id:'default',  name:'星空深藍', preview:'linear-gradient(135deg,#0a0a12 0%,#111120 100%)', vars:{'--bg-dark':'#0a0a12','--bg-card':'#111120','--bg-card2':'#161628'}, bodyBg:'#0a0a12', starColor:'rgba(255,255,255,0.4)' },
+  { id:'crimson',  name:'烈焰金紅', preview:'linear-gradient(135deg,#120808 0%,#1e0d0d 100%)', vars:{'--bg-dark':'#120808','--bg-card':'#1e0d0d','--bg-card2':'#240f0f'}, bodyBg:'#120808', starColor:'rgba(255,180,100,0.4)' },
+  { id:'forest',   name:'翠綠森林', preview:'linear-gradient(135deg,#080f0a 0%,#0d1a10 100%)', vars:{'--bg-dark':'#080f0a','--bg-card':'#0d1a10','--bg-card2':'#111f14'}, bodyBg:'#080f0a', starColor:'rgba(100,255,180,0.35)' },
+  { id:'midnight', name:'午夜紫金', preview:'linear-gradient(135deg,#0c0816 0%,#150d26 100%)', vars:{'--bg-dark':'#0c0816','--bg-card':'#150d26','--bg-card2':'#1a1030'}, bodyBg:'#0c0816', starColor:'rgba(200,160,255,0.4)' },
+  { id:'ocean',    name:'深海蒼藍', preview:'linear-gradient(135deg,#060d14 0%,#0a1622 100%)', vars:{'--bg-dark':'#060d14','--bg-card':'#0a1622','--bg-card2':'#0d1c2c'}, bodyBg:'#060d14', starColor:'rgba(100,200,255,0.38)' }
+];
+
+function renderThemeSwatches(activeId) {
+  const wrap = document.getElementById('theme-swatches');
+  if (!wrap) return;
+  wrap.innerHTML = BG_THEMES.map(t => {
+    const isActive = t.id===activeId;
+    return `<div onclick="selectTheme('${t.id}')" title="${t.name}" style="width:52px;height:52px;border-radius:10px;cursor:pointer;flex-shrink:0;background:${t.preview};border:2px solid ${isActive?'var(--gold)':'rgba(255,255,255,0.1)'};box-shadow:${isActive?'0 0 0 3px rgba(245,200,66,0.3)':'none'};transition:all 0.2s;position:relative;overflow:hidden;">
+      ${isActive?'<div style="position:absolute;bottom:3px;right:3px;font-size:12px;">✓</div>':''}
+      <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.55);font-size:9px;text-align:center;padding:2px;color:rgba(255,255,255,0.8);letter-spacing:0.5px;">${t.name}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectTheme(id) {
+  send({ type:'UPDATE_ACT_INFO', actInfo:{ ...state.actInfo, bgTheme:id } });
+}
+
+function applyBgTheme(themeId, bgImage) {
+  const root = document.documentElement;
+  const theme = BG_THEMES.find(t=>t.id===themeId)||BG_THEMES[0];
+  Object.entries(theme.vars).forEach(([k,v])=>root.style.setProperty(k,v));
+  if (bgImage) {
+    document.body.style.cssText += `;background-image:url('${bgImage}');background-size:cover;background-position:center;background-attachment:fixed;background-color:${theme.bodyBg}`;
+  } else {
+    document.body.style.backgroundImage='';
+    document.body.style.backgroundSize='';
+    document.body.style.backgroundPosition='';
+    document.body.style.backgroundAttachment='';
+    document.body.style.backgroundColor=theme.bodyBg;
+  }
+}
+
+function uploadBgImage(e) {
+  const file = e.target.files[0]; if(!file) return;
+  if (file.size > 5*1024*1024) { alert('圖片請小於 5MB'); e.target.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = ev => { send({ type:'UPDATE_ACT_INFO', actInfo:{ ...state.actInfo, bgImage:ev.target.result } }); };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+function clearBgImage() {
+  send({ type:'UPDATE_ACT_INFO', actInfo:{ ...state.actInfo, bgImage:'' } });
+}
+
+// =============================================
+// =============================================
+// SOUND ENGINE — 5 種音效（Web Audio API，無需外部檔案）
+// =============================================
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playWinSound(preview = false) {
+  const type = state.settings?.soundType || 'fanfare';
+  if (type === 'off' && !preview) return;
+  const playType = preview ? (document.getElementById('setting-sound')?.value || 'fanfare') : type;
+  if (playType === 'off') return;
+  try {
+    const ctx = getAudioCtx();
+    const fn = { fanfare:soundFanfare, bells:soundBells, pop:soundPop, chime:soundChime, disco:soundDisco }[playType];
+    if (fn) fn(ctx);
+  } catch(e) {}
+}
+
+// 🎺 歡呼號角 — 大調五音上行 + 銅管感收尾
+function soundFanfare(ctx) {
+  const t0 = ctx.currentTime;
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+  notes.forEach((f, i) => {
+    const t = t0 + i * 0.1;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.connect(g); g.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (i === notes.length-1 ? 0.55 : 0.22));
+    osc.start(t); osc.stop(t + 0.6);
+  });
+  // 打擊收尾
+  const last = t0 + notes.length * 0.1;
+  _drum(ctx, last, 0.35);
+}
+
+// 🔔 歡樂鈴聲 — 高頻正弦鈴鐺 + 殘響
+function soundBells(ctx) {
+  const t0 = ctx.currentTime;
+  const pattern = [1318.5, 1567.98, 1760, 2093, 1760, 2093, 2349.32];
+  const gaps    = [0, 0.12, 0.24, 0.36, 0.55, 0.67, 0.80];
+  pattern.forEach((f, i) => {
+    const t = t0 + gaps[i];
+    ['sine','triangle'].forEach((type, j) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.type = type;
+      osc.frequency.setValueAtTime(f * (j ? 2.01 : 1), t); // 輕微失諧產生鈴聲泛音
+      g.gain.setValueAtTime(j ? 0.06 : 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      osc.start(t); osc.stop(t + 0.55);
+    });
+  });
+}
+
+// 🎉 派對爆竹 — 噪音爆衝 + 上行滑音 × 3連發
+function soundPop(ctx) {
+  const t0 = ctx.currentTime;
+  [0, 0.18, 0.36].forEach((dt, burst) => {
+    const t = t0 + dt;
+    // 爆破噪音
+    const bufLen = ctx.sampleRate * 0.08;
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/bufLen, 3);
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; src.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    src.start(t);
+    // 滑音 whistle
+    const osc = ctx.createOscillator(), gw = ctx.createGain();
+    osc.connect(gw); gw.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(400 + burst*100, t);
+    osc.frequency.exponentialRampToValueAtTime(1800 + burst*200, t + 0.18);
+    gw.gain.setValueAtTime(0.18, t);
+    gw.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.start(t); osc.stop(t + 0.22);
+  });
+  // 最後一聲大爆+下行
+  const tLast = t0 + 0.56;
+  const osc2 = ctx.createOscillator(), g2 = ctx.createGain();
+  osc2.connect(g2); g2.connect(ctx.destination);
+  osc2.type = 'sine';
+  osc2.frequency.setValueAtTime(2200, tLast);
+  osc2.frequency.exponentialRampToValueAtTime(300, tLast + 0.35);
+  g2.gain.setValueAtTime(0.25, tLast);
+  g2.gain.exponentialRampToValueAtTime(0.001, tLast + 0.38);
+  osc2.start(tLast); osc2.stop(tLast + 0.4);
+  _drum(ctx, tLast, 0.45);
+}
+
+// ✨ 晶瑩琴音 — 鋼琴感短音 + 泛音疊加
+function soundChime(ctx) {
+  const t0 = ctx.currentTime;
+  // C大調分解和弦上行
+  const chord = [261.63, 329.63, 392, 523.25, 659.25, 784, 1046.5];
+  chord.forEach((f, i) => {
+    const t = t0 + i * 0.07;
+    [1, 2, 3].forEach((harmonic, j) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f * harmonic, t);
+      const vol = [0.28, 0.10, 0.04][j];
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (j===0 ? 0.6 : 0.3));
+      osc.start(t); osc.stop(t + 0.65);
+    });
+  });
+}
+
+// 🕺 活力電音 — 合成器四拍 + 電子底鼓
+function soundDisco(ctx) {
+  const t0 = ctx.currentTime;
+  // 合成主旋律 (synth lead)
+  const melody = [
+    [523.25,0],[659.25,0.1],[783.99,0.2],[523.25,0.3],
+    [1046.5,0.4],[1046.5,0.5],[1318.5,0.6]
+  ];
+  melody.forEach(([f, dt]) => {
+    const t = t0 + dt;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.connect(g); g.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.start(t); osc.stop(t + 0.1);
+  });
+  // 電子底鼓 × 4
+  [0, 0.2, 0.4, 0.6].forEach(dt => _drum(ctx, t0+dt, 0.18));
+  // 拍手 Hi-hat
+  [0.1, 0.3, 0.5, 0.7].forEach(dt => {
+    const t = t0 + dt;
+    const bLen = ctx.sampleRate * 0.04;
+    const b = ctx.createBuffer(1, bLen, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < bLen; i++) d[i] = (Math.random()*2-1) * (1 - i/bLen);
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b; src.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    src.start(t);
+  });
+}
+
+// 共用底鼓工具函式
+function _drum(ctx, t, duration) {
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.connect(g); g.connect(ctx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(150, t);
+  osc.frequency.exponentialRampToValueAtTime(40, t + duration);
+  g.gain.setValueAtTime(0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  osc.start(t); osc.stop(t + duration + 0.01);
+}
+
+// =============================================
+// ANIMATIONS
+// =============================================
+function showWinnerPopup(name, pid, prizeName) {
+  document.getElementById('popup-name').textContent = name;
+  document.getElementById('popup-id').textContent = pid;
+  document.getElementById('popup-prize').textContent = '🏆 ' + prizeName;
+  const popOrgLabel = document.getElementById('popup-org-name-label');
+  if (popOrgLabel) popOrgLabel.textContent = (state.actInfo||{}).orgName || '';
+  const popup = document.getElementById('winner-popup');
+  popup.classList.add('show');
+  setTimeout(() => popup.classList.remove('show'), 3500);
+}
+function fireConfetti() {
+  const container = document.getElementById('confetti-container');
+  const colors = ['#f5c842','#7b5cff','#ff4fa3','#00e5a0','#ff7b00','#00c3ff'];
+  for (let i=0;i<80;i++) {
+    const piece=document.createElement('div'); piece.className='confetti-piece';
+    const color=colors[Math.floor(Math.random()*colors.length)];
+    const isRect=Math.random()>0.5;
+    piece.style.cssText=`left:${Math.random()*100}%;top:-20px;background:${color};width:${isRect?Math.random()*8+4:Math.random()*10+5}px;height:${isRect?Math.random()*16+8:Math.random()*10+5}px;border-radius:${isRect?'2px':'50%'};animation-duration:${Math.random()*2+1.5}s;animation-delay:${Math.random()*0.5}s;`;
+    container.appendChild(piece); setTimeout(()=>piece.remove(),4000);
+  }
+}
+function closeModal(id) { document.getElementById(id).style.display='none'; }
+document.getElementById('draw-mode').addEventListener('change', function() {
+  document.getElementById('batch-count-wrap').style.display = this.value==='batch'?'block':'none';
+});
+</script>
+</body>
+</html>
